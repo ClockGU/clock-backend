@@ -25,7 +25,7 @@ class FaqHeading(models.Model):
 
     show_in_clock = models.BooleanField(default=True)
 
-    show_in_supervisor = models.BooleanField(default=True)
+    show_in_supervisor = models.BooleanField(default=False)
 
     prio_level = models.IntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(10)],
