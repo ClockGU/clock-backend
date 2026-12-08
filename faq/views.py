@@ -21,6 +21,7 @@ from rest_framework.viewsets import ReadOnlyModelViewSet
 from faq.models import Faq
 from faq.serializers import FaqSerializer
 
+PROJECTS = {"clock", "supervisor"}
 
 class FaqsViewSet(ReadOnlyModelViewSet):
     queryset = Faq.objects.all()
@@ -35,6 +36,8 @@ class FaqsViewSet(ReadOnlyModelViewSet):
         url_path="projects/(?P<project>[^/.]+)",
     )
     def get_faqs(self, request, project, *args, **kwargs):
+        if project not in PROJECTS:
+            return Response({"detail": "Project not found"}, 404)
         queryset = self.get_queryset()
         filters = {"faq_heading__show_in_{}".format(project) : True}
         instances = queryset.filter(**filters)
