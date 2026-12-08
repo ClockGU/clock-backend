@@ -535,15 +535,13 @@ class TestUtility:
         assert report_count == 3
 
         client.credentials(HTTP_AUTHORIZATION="Bearer {}".format(user_object_jwt))
-        response = client.patch(
+        client.patch(
             path=reverse("api:contracts-detail", args=[_contract.id]),
             data=json.dumps({"end_date":"2026-06-30"}),
             content_type="application/json",
         )
-
-        # extend contract
-        _contract=Contract.objects.get(id=_contract.id)
-        assert _contract.end_date==datetime.date(2026, 6, 30)
+        _contract = Contract.objects.get(id=_contract.id)
+        assert _contract.end_date == datetime.date(2026, 6, 30)
 
         # report count should be 4 after contract extension
         _reports = Report.objects.filter(contract=_contract)
