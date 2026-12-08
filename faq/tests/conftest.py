@@ -28,6 +28,16 @@ def client():
 
 
 @pytest.fixture
+def faq_heading_model_class():
+    return FaqHeading
+
+
+@pytest.fixture
+def faq_model_class():
+    return Faq
+
+
+@pytest.fixture
 def clock_heading_object():
     return FaqHeading.objects.create(
         show_in_clock=True, show_in_supervisor=False, prio_level=1
