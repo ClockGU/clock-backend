@@ -14,11 +14,15 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://github.com/ClockGU/clock-backend/blob/master/licenses/>.
 """
 
+from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.viewsets import ReadOnlyModelViewSet
 
 from faq.models import Faq
 from faq.serializers import FaqSerializer
+
+PROJECTS = {"clock", "supervisor"}
 
 
 class FaqsViewSet(ReadOnlyModelViewSet):
@@ -26,3 +30,20 @@ class FaqsViewSet(ReadOnlyModelViewSet):
     serializer_class = FaqSerializer
     name = "faqs"
     permission_classes = [AllowAny]
+
+    @action(
+        detail=False,
+        methods=[
+            "GET",
+        ],
+        url_name="get_faqs",
+        url_path="projects/(?P<project>[^/.]+)",
+    )
+    def get_faqs(self, request, project, *args, **kwargs):
+        if project not in PROJECTS:
+            return Response({"detail": "Project not found"}, 404)
+        queryset = self.get_queryset()
+        filters = {"faq_heading__show_in_{}".format(project): True}
+        instances = queryset.filter(**filters)
+        serializer = self.get_serializer(instances, many=True)
+        return Response(serializer.data)
