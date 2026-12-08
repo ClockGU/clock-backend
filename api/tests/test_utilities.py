@@ -508,6 +508,7 @@ class TestContractSignals:
         )
         assert contract_object.last_used == time_stamp
 
+
 class TestUtility:
     @pytest.mark.freeze_time("2026-04-02")
     @pytest.mark.django_db
@@ -537,7 +538,7 @@ class TestUtility:
         client.credentials(HTTP_AUTHORIZATION="Bearer {}".format(user_object_jwt))
         client.patch(
             path=reverse("api:contracts-detail", args=[_contract.id]),
-            data=json.dumps({"end_date":"2026-06-30"}),
+            data=json.dumps({"end_date": "2026-06-30"}),
             content_type="application/json",
         )
         _contract = Contract.objects.get(id=_contract.id)

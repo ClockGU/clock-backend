@@ -14,6 +14,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://github.com/ClockGU/clock-backend/blob/master/licenses/>.
 """
 
+import datetime
 from calendar import monthrange
 
 from dateutil.relativedelta import relativedelta
@@ -22,7 +23,7 @@ from django.db.models.functions import Coalesce
 from django.utils.translation import gettext_lazy as _
 from pytz import utc
 from rest_framework import exceptions, serializers
-import datetime
+
 from api.models import ClockedInShift, Contract, Report, Shift, User
 from api.utilities import (
     GermanyHolidays,
