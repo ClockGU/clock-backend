@@ -20,6 +20,15 @@ from django.urls import reverse
 
 class TestFaqsApiEndpoint:
     @pytest.mark.django_db
+    def test_list_returns_all_faqs(
+        self, client, clock_faq_object, supervisor_faq_object
+    ):
+        response = client.get(path=reverse("faq:faqs-list"))
+        assert response.status_code == 200
+        ids = [faq["id"] for faq in response.data]
+        assert sorted(ids) == sorted([clock_faq_object.id, supervisor_faq_object.id])
+
+    @pytest.mark.django_db
     def test_show_in_clock_filter(
         self, client, clock_faq_object, supervisor_faq_object
     ):
