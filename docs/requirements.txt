@@ -15,7 +15,7 @@ freezegun==0.3.11
 pylint==2.2.2
 pylint-django==2.0.4
 flake8==3.6.0
-black==18.9b0
+black==26.10.1
 werkzeug
 pytest-freezegun
 django-test-plus
