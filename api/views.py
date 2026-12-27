@@ -354,13 +354,8 @@ class ReportViewSet(viewsets.ReadOnlyModelViewSet):
                 notes_list.append("1")
 
             # 2: Pausenzeit zu gering
-            if (
-                datetime.timedelta(hours=9) > worktime > datetime.timedelta(hours=6)
-                and corrected_breaktime < datetime.timedelta(minutes=30)
-            ) or (
-                worktime > datetime.timedelta(hours=9)
-                and corrected_breaktime < datetime.timedelta(minutes=45)
-            ):
+            # Only insufficient breaks are increased by calculate_worktime_breaktime.
+            if actual_breaktime < corrected_breaktime:
                 notes_list.append("2")
 
             # 3: Ruhezeiten < 11 h
