@@ -209,6 +209,13 @@ post_save.connect(
 )
 
 
+def _sum_daily_worktime(days):
+    return sum(
+        (day.day_worktime - day.missing_breaktime for day in days),
+        datetime.timedelta(0),
+    )
+
+
 def update_reports(contract, month_year):
     """
     Update the Reports for the given contract starting with the given month/year.
@@ -271,22 +278,9 @@ def update_reports(contract, month_year):
             ),
         )
         report.carryover_previous_month = carryover_previous_month
-        report.worktime = sum(
-            map(
-                lambda shift: shift.day_worktime - shift.missing_breaktime,
-                breaktime_data,
-            ),
-            datetime.timedelta(0),
-        )
-        report.vacation_time = sum(
-            map(
-                lambda shift: shift.stopped - shift.started,
-                shifts_this_day.filter(
-                    type="vn",
-                ),
-            ),
-            datetime.timedelta(0),
-        )
+        report.worktime = _sum_daily_worktime(breaktime_data)
+        # Filter before the window functions, not on the row chosen by DISTINCT ON.
+        report.vacation_time = _sum_daily_worktime(breaktime_data.filter(type="vn"))
         report.save()
         carryover_previous_month = report.carryover
 
