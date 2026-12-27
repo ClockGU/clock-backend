@@ -420,7 +420,7 @@ class ShiftSerializer(RestrictModificationModelSerializer):
             raise serializers.ValidationError(
                 _("A shift must start and end on the same day.")
             )
-        if started > stopped:
+        if started >= stopped:
             raise serializers.ValidationError(
                 _("The start of a shift must be set before its end.")
             )
