@@ -101,9 +101,20 @@ class ContractViewSet(viewsets.ModelViewSet):
                 status=400,
             )
 
+        report_view = ReportViewSet()
+        if not report_view.get_shifts_to_export(report).exists():
+            return Response(
+                data={
+                    "non_field_errors": _(
+                        "At least one reviewed shift is required to lock this month."
+                    )
+                },
+                status=400,
+            )
+
         response = requests.post(
             url=f"{settings.TIME_VAULT_URL}/reports/",
-            json=ReportViewSet().aggregate_export_content(report),
+            json=report_view.aggregate_export_content(report),
             headers={"X-API-KEY": settings.TIME_VAULT_API_KEY},
         )
 

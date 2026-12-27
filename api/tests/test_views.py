@@ -373,6 +373,44 @@ class TestContractApiEndpoint:
         assert Shift.objects.get(pk=shift_object.pk).locked
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        "planned_shift_count", [0, 1], ids=["empty", "planned-only"]
+    )
+    def test_locking_shifts_requires_a_reviewed_shift(
+        self,
+        client,
+        report_object,
+        user_object_jwt,
+        create_n_shift_objects,
+        mock_api,
+        planned_shift_count,
+    ):
+        create_n_shift_objects(
+            (planned_shift_count,),
+            report_object.user,
+            report_object.contract,
+            was_reviewed=False,
+        )
+        mock_api.post(f"{settings.TIME_VAULT_URL}/reports/", status_code=201)
+        client.credentials(HTTP_AUTHORIZATION="Bearer {}".format(user_object_jwt))
+        response = client.post(
+            path=reverse(
+                "api:contracts-lock-shifts",
+                args=[
+                    str(report_object.contract_id),
+                    report_object.month_year.month,
+                    report_object.month_year.year,
+                ],
+            ),
+            content_type="application/json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "non_field_errors" in response.data
+        assert not mock_api.called
+        assert not report_object.contract.shifts.filter(locked=True).exists()
+
+    @pytest.mark.django_db
     def test_locking_shifts_without_personal_number(
         self, client, contract_object, shift_object, user_object_jwt, user_object
     ):
