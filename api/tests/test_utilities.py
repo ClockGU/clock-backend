@@ -415,6 +415,84 @@ class TestUpdateSignals:
         ).worktime == datetime.timedelta(seconds=4 * 3600)
 
     @pytest.mark.django_db
+    def test_signal_subtracts_missing_break_from_vacation(
+        self, contract_object, user_object
+    ):
+        shift = Shift.objects.create(
+            started=datetime.datetime(2019, 1, 29, 8, 30, tzinfo=utc),
+            stopped=datetime.datetime(2019, 1, 29, 17, tzinfo=utc),
+            type="vn",
+            user=user_object,
+            created_by=user_object,
+            modified_by=user_object,
+            contract=contract_object,
+        )
+        report = Report.objects.get(
+            contract=contract_object, month_year=datetime.date(2019, 1, 1)
+        )
+        assert report.vacation_time == datetime.timedelta(hours=8)
+        assert report.worktime == datetime.timedelta(hours=8)
+
+        shift.type = "st"
+        shift.save()
+        report.refresh_from_db()
+        assert report.vacation_time == datetime.timedelta(0)
+        assert report.worktime == datetime.timedelta(hours=8)
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("reviewed, expected_hours", [(False, 1), (True, 3)])
+    def test_signal_counts_only_vacation_on_a_mixed_day(
+        self,
+        contract_object,
+        user_object,
+        create_n_shift_objects,
+        reviewed,
+        expected_hours,
+    ):
+        create_n_shift_objects(
+            (1,),
+            user_object,
+            contract_object,
+            started=datetime.datetime(2019, 1, 29, 8, tzinfo=utc),
+            stopped=datetime.datetime(2019, 1, 29, 10, tzinfo=utc),
+            was_reviewed=reviewed,
+        )
+        create_n_shift_objects(
+            (1,),
+            user_object,
+            contract_object,
+            started=datetime.datetime(2019, 1, 29, 10, tzinfo=utc),
+            stopped=datetime.datetime(2019, 1, 29, 11, tzinfo=utc),
+            type="vn",
+        )
+        report = Report.objects.get(contract=contract_object)
+        assert report.vacation_time == datetime.timedelta(hours=1)
+        assert report.worktime == datetime.timedelta(hours=expected_hours)
+
+    @pytest.mark.django_db
+    def test_signal_deducts_only_missing_vacation_breaks_per_day(
+        self, contract_object, user_object, create_n_shift_objects
+    ):
+        # Day one lacks 15 minutes of break; day two has a full 30 minutes.
+        for day, start, minute, stop in (
+            (29, 8, 0, 12),
+            (29, 12, 15, 17),
+            (30, 8, 0, 12),
+            (30, 12, 30, 17),
+        ):
+            create_n_shift_objects(
+                (1,),
+                user_object,
+                contract_object,
+                started=datetime.datetime(2019, 1, day, start, minute, tzinfo=utc),
+                stopped=datetime.datetime(2019, 1, day, stop, tzinfo=utc),
+                type="vn",
+            )
+        report = Report.objects.get(contract=contract_object)
+        assert report.vacation_time == datetime.timedelta(hours=17)
+        assert report.worktime == datetime.timedelta(hours=17)
+
+    @pytest.mark.django_db
     def test_signal_subtract_missing_breaktime(self, contract_object, user_object):
         """
         Test that the report update does substract missing breaktime.
