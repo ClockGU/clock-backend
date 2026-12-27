@@ -15,7 +15,7 @@ along with this program.  If not, see <https://github.com/ClockGU/clock-backend/
 """
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from dateutil.parser import parse
@@ -856,6 +856,51 @@ class TestReportApiEndpoint:
             )
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        "minutes_worked, minutes_paused, worktime, breaktime, notes",
+        [
+            (360, 0, "06:00", "00:00", ""),
+            (361, 0, "05:31", "00:30", "2"),
+            (480, 29, "07:59", "00:30", "2"),
+            (480, 30, "08:00", "00:30", ""),
+            (540, 29, "08:59", "00:30", "2"),
+            (540, 30, "09:00", "00:30", ""),
+            (541, 44, "09:00", "00:45", "2"),
+            (541, 45, "09:01", "00:45", ""),
+        ],
+    )
+    def test_report_marks_only_insufficient_breaks(
+        self,
+        prepared_ReportViewSet_view,
+        user_object,
+        contract_object,
+        create_n_shift_objects,
+        minutes_worked,
+        minutes_paused,
+        worktime,
+        breaktime,
+        notes,
+    ):
+        start = parse("2019-01-29T09:00:00+01:00")
+        end = start + timedelta(minutes=minutes_worked + minutes_paused)
+        shifts = [(start, end)]
+        if minutes_paused:
+            noon = start + timedelta(hours=3)
+            shifts = [(start, noon), (noon + timedelta(minutes=minutes_paused), end)]
+        for started, stopped in shifts:
+            create_n_shift_objects(
+                (1,), user_object, contract_object, started=started, stopped=stopped
+            )
+
+        rows = prepared_ReportViewSet_view.aggregate_days_content(
+            Shift.objects.filter(contract=contract_object).order_by("started")
+        )
+        day = rows["29.01.2019"]
+        assert day["worktime"] == worktime
+        assert day["breaktime"] == breaktime
+        assert day["notes"] == notes
+
+    @pytest.mark.django_db
     def test_export_marks_violations(
         self, prepared_ReportViewSet_view, eleven_hour_shift, report_object
     ):
@@ -864,7 +909,7 @@ class TestReportApiEndpoint:
             shifts
         )
 
-        assert aggregated_shift_content["29.01.2019"]["notes"] == "1, 5"
+        assert aggregated_shift_content["29.01.2019"]["notes"] == "1, 2, 5"
 
 
 class TestDjoserCustomizing:
