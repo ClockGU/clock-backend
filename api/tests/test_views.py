@@ -469,6 +469,40 @@ class TestShiftApiEndpoint:
         )
 
     @pytest.mark.django_db
+    def test_create_rejects_zero_length_shift(
+        self, client, user_object_jwt, valid_shift_json
+    ):
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {user_object_jwt}")
+        valid_shift_json["stopped"] = valid_shift_json["started"]
+
+        response = client.post(
+            reverse("api:shifts-list"), valid_shift_json, format="json"
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["non_field_errors"] == [
+            _("The start of a shift must be set before its end.")
+        ]
+        assert not Shift.objects.filter(contract=valid_shift_json["contract"]).exists()
+
+    @pytest.mark.django_db
+    def test_patch_rejects_zero_length_shift(
+        self, client, user_object_jwt, shift_object
+    ):
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {user_object_jwt}")
+        original_stop = shift_object.stopped
+
+        response = client.patch(
+            reverse("api:shifts-detail", args=[shift_object.id]),
+            {"stopped": shift_object.started.isoformat()},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        shift_object.refresh_from_db()
+        assert shift_object.stopped == original_stop
+
+    @pytest.mark.django_db
     def test_put_new_tags(self, client, user_object_jwt, put_new_tags_json):
         """
         Test that the PUT-endpoint updates the tags correctly.
