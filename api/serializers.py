@@ -27,7 +27,6 @@ from rest_framework import exceptions, serializers
 from api.models import ClockedInShift, Contract, Report, Shift, User
 from api.utilities import (
     GermanyHolidays,
-    calculate_break,
     calculate_worktime_breaktime,
     create_reports_for_contract,
     create_reports_from_scratch,
