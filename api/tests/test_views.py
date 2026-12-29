@@ -28,6 +28,25 @@ from rest_framework import serializers, status
 from api.models import Contract, Report, Shift, User
 
 
+class TestContractAdmin:
+    @pytest.mark.django_db
+    def test_search_by_reference(
+        self, admin_client, create_n_contract_objects, user_object
+    ):
+        first, second = create_n_contract_objects((2,), user_object)
+        url = reverse("admin:api_contract_changelist")
+
+        response = admin_client.get(url, {"q": str(second.reference)})
+
+        assert response.status_code == 200
+        changelist = response.context["cl"]
+        assert list(changelist.result_list) == [second]
+        assert "reference" not in changelist.list_display
+
+        response = admin_client.get(url, {"q": user_object.email})
+        assert set(response.context["cl"].result_list) == {first, second}
+
+
 class TestContractApiEndpoint:
     """
     This TestCase includes:
