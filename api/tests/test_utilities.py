@@ -16,6 +16,7 @@ along with this program.  If not, see <https://github.com/ClockGU/clock-backend/
 
 import datetime
 import json
+from unittest.mock import Mock
 
 import pytest
 from django.urls import reverse
@@ -23,7 +24,7 @@ from freezegun import freeze_time
 from pytz import utc
 
 from api.models import Contract, Report, Shift, User
-from api.utilities import relativedelta_to_string
+from api.utilities import calculate_break, relativedelta_to_string
 
 
 def test_relativedelta_to_string_positive_delta(positive_relativedelta_object):
@@ -34,6 +35,30 @@ def test_relativedelta_to_string_positive_delta(positive_relativedelta_object):
 def test_relativedelta_to_string_negative_delta(negative_relativedelta_object):
     result_string = relativedelta_to_string(negative_relativedelta_object)
     assert result_string == "-148:23"
+
+
+@pytest.mark.parametrize(
+    "intervals, expected_minutes",
+    [
+        ([], 0),
+        ([(0, 60)], 0),
+        ([(0, 60), (60, 120)], 0),
+        ([(0, 60), (75, 120), (150, 180)], 45),
+    ],
+)
+def test_calculate_break(intervals, expected_minutes):
+    start = datetime.datetime(2024, 1, 1, 8, tzinfo=utc)
+    shifts = Mock()
+    shifts.order_by.return_value = [
+        Shift(
+            started=start + datetime.timedelta(minutes=begin),
+            stopped=start + datetime.timedelta(minutes=end),
+        )
+        for begin, end in intervals
+    ]
+
+    assert calculate_break(shifts) == datetime.timedelta(minutes=expected_minutes)
+    shifts.order_by.assert_called_once_with("started")
 
 
 class TestContractAutomaticReportCreation:
