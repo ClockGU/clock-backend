@@ -825,6 +825,7 @@ class TestReportApiEndpoint:
         )
 
         assert response.status_code == 200
+        assert response["Content-Type"] == "application/pdf"
 
     @pytest.mark.django_db
     def test_export_endpoint_validates_overlapping_shifts(

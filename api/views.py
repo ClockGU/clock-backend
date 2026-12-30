@@ -25,7 +25,13 @@ from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.template.loader import get_template
 from django.utils.translation import gettext_lazy as _
-from drf_yasg.utils import swagger_auto_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
 from holidays import country_holidays
 from more_itertools import pairwise
 from pytz import datetime, timezone
@@ -54,6 +60,17 @@ from api.utilities import (
 )
 
 
+def _document_json_writes(serializer):
+    # These serializers inject owner fields and need a mutable JSON object.
+    request = {"application/json": serializer}
+    return extend_schema_view(
+        create=extend_schema(request=request),
+        update=extend_schema(request=request),
+        partial_update=extend_schema(request=request),
+    )
+
+
+@_document_json_writes(ContractSerializer)
 class ContractViewSet(viewsets.ModelViewSet):
     queryset = Contract.objects.all()
     serializer_class = ContractSerializer
@@ -73,6 +90,7 @@ class ContractViewSet(viewsets.ModelViewSet):
         queryset = super(ContractViewSet, self).get_queryset()
         return queryset.filter(user__id=user.id).order_by("-last_used")
 
+    @extend_schema(responses=ShiftSerializer(many=True))
     @action(detail=True, url_name="shifts", url_path="shifts", methods=["get"])
     def get_shifts_list(self, request, *args, **kwargs):
         """
@@ -86,6 +104,7 @@ class ContractViewSet(viewsets.ModelViewSet):
         serializer = ShiftSerializer(instance.shifts, many=True)
         return Response(serializer.data)
 
+    @extend_schema(request=None, responses={200: None})
     def lock_shifts(self, request, month=None, year=None, *args, **kwargs):
         instance = self.get_object()
         report = Report.objects.get(
@@ -118,6 +137,7 @@ class ContractViewSet(viewsets.ModelViewSet):
         return Response()
 
 
+@_document_json_writes(ShiftSerializer)
 class ShiftViewSet(viewsets.ModelViewSet):
     queryset = Shift.objects.all()
     serializer_class = ShiftSerializer
@@ -139,6 +159,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
             "tags"
         )  # Prefetch related tags
 
+    @extend_schema(responses=ShiftSerializer(many=True), filters=False)
     def list_month_year(self, request, month=None, year=None, *args, **kwargs):
         """
         Custom endpoint which retrieves all shifts corresponding to the provided <month> and <year> url params.
@@ -154,11 +175,25 @@ class ShiftViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
+@_document_json_writes(ClockedInShiftSerializer)
 class ClockedInShiftViewSet(viewsets.ModelViewSet):
     queryset = ClockedInShift.objects.all()
     serializer_class = ClockedInShiftSerializer
     name = "clockedinshift"
 
+    @extend_schema(
+        responses={
+            200: ClockedInShiftSerializer,
+            404: OpenApiResponse(
+                description="The user is not clocked in.",
+                response={
+                    "type": "object",
+                    "required": ["detail"],
+                    "properties": {"detail": {"type": "string"}},
+                },
+            ),
+        }
+    )
     def list(self, request, *args, **kwargs):
         """
         Override the list method to utilize the url matching.
@@ -225,6 +260,7 @@ class ReportViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = self.get_serializer(instance)
         return Response(serializer.data)
 
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
     @action(detail=True, url_name="export", url_path="export")
     def export(self, request, *args, **kwargs):
         """
@@ -557,8 +593,20 @@ class ReportViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
 
-@swagger_auto_schema(content_type="text/json")
 class GDPRExportView(viewsets.ViewSet):
+    @extend_schema(
+        responses={
+            (200, "text/json"): inline_serializer(
+                name="GDPRExport",
+                fields={
+                    "user_data": UserSerializer(),
+                    "contracts_data": ContractSerializer(many=True),
+                    "shifts_data": ShiftSerializer(many=True),
+                    "reports_data": ReportSerializer(many=True),
+                },
+            )
+        }
+    )
     def retrieve(self, request, *args, **kwargs):
         """
         Endpoint to download all saved Data associated with the requesting User.

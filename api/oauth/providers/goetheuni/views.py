@@ -14,6 +14,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://github.com/ClockGU/clock-backend/blob/master/licenses/>.
 """
 
+from urllib import parse
 from uuid import uuid4
 
 import requests
@@ -24,9 +25,11 @@ from allauth.socialaccount.providers.oauth2.views import (
     OAuth2CallbackView,
     OAuth2LoginView,
 )
+from dj_rest_auth.app_settings import JWTSerializer
 from dj_rest_auth.registration.views import SocialLoginView
 from django.conf import settings
-from rest_framework import permissions, status
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -60,19 +63,26 @@ class GoetheUniOAuth2Adapter(OAuth2Adapter):
 class ProviderAuthView(APIView):
     permission_classes = [permissions.AllowAny]
 
+    @extend_schema(
+        parameters=[OpenApiParameter("redirect_uri", required=True)],
+        responses={
+            200: inline_serializer(
+                name="AuthorizationURL",
+                fields={"authorization_url": serializers.URLField()},
+            ),
+            400: None,
+        },
+    )
     def get(self, request, *args, **kwargs):
+        redirect_uri = request.GET.get("redirect_uri")
+        if not redirect_uri or not any(
+            redirect_uri.startswith(uri) for uri in settings.GOETHE_OAUTH2_REDIRECT_URIS
+        ):
+            return Response(status=status.HTTP_400_BAD_REQUEST)
+
         adapter = GoetheUniOAuth2Adapter(request)
         provider = adapter.get_provider()
         app = provider.get_app(request)
-        from urllib import parse
-
-        redirect_uri = request.GET.get("redirect_uri")
-        starts_with_valid_uris = [
-            redirect_uri.startswith(uri) for uri in settings.GOETHE_OAUTH2_REDIRECT_URIS
-        ]
-        if not any(starts_with_valid_uris):
-            return Response(status=status.HTTP_400_BAD_REQUEST)
-
         authorize_url = adapter.authorize_url
         state = str(uuid4())
 
@@ -83,12 +93,14 @@ class ProviderAuthView(APIView):
         return Response(data)
 
 
+@extend_schema(responses=JWTSerializer)
 class ClockGoetheUniLogin(SocialLoginView):
     adapter_class = GoetheUniOAuth2Adapter
     callback_url = settings.GOETHE_OAUTH2_REDIRECT_URIS[0]
     client_class = OAuth2Client
 
 
+@extend_schema(responses=JWTSerializer)
 class SupervisorGoetheUniLogin(SocialLoginView):
     adapter_class = GoetheUniOAuth2Adapter
     callback_url = settings.GOETHE_OAUTH2_REDIRECT_URIS[1]
