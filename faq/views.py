@@ -14,6 +14,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://github.com/ClockGU/clock-backend/blob/master/licenses/>.
 """
 
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -31,6 +32,14 @@ class FaqsViewSet(ReadOnlyModelViewSet):
     name = "faqs"
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "project", location=OpenApiParameter.PATH, enum=sorted(PROJECTS)
+            )
+        ],
+        responses=FaqSerializer(many=True),
+    )
     @action(
         detail=False,
         methods=[

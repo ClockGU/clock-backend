@@ -21,6 +21,7 @@ from dateutil.relativedelta import relativedelta
 from django.db.models import DurationField, F, Sum
 from django.db.models.functions import Coalesce
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from pytz import utc
 from rest_framework import exceptions, serializers
 
@@ -35,7 +36,11 @@ from api.utilities import (
     update_reports,
 )
 
+# The serializer injects these fields from the authenticated user before validation.
+SERVER_MANAGED_USER_FIELDS = ("user", "created_by", "modified_by")
 
+
+@extend_schema_field(list[str])
 class TagsSerializerField(serializers.Field):
     """
     Custom Field to represent Tags within the ShiftSerializer.
@@ -49,6 +54,7 @@ class TagsSerializerField(serializers.Field):
         return data
 
 
+@extend_schema_field(str)
 class TimedeltaField(serializers.Field):
     def to_representation(self, value):
         return timedelta_to_string(value)
@@ -81,6 +87,7 @@ class RestrictModificationModelSerializer(serializers.ModelSerializer):
         return super(RestrictModificationModelSerializer, self).to_internal_value(data)
 
 
+@extend_schema_serializer(component_name="ClockUser")
 class UserSerializer(RestrictModificationModelSerializer):
     """
     Serializer only needed for GDPR-Export of User data.
@@ -105,13 +112,10 @@ class UserSerializer(RestrictModificationModelSerializer):
             "supervised_references",
             "onboarding_passed",
         ]
-        ref_name = "user-gdpr-serializers"
 
 
 class DjoserUserSerializer(serializers.Serializer):
     class Meta:
-        ref_name = "djoser-custom-serializer"
-
         fields = [
             "id",
             "username",
@@ -130,6 +134,7 @@ class DjoserUserSerializer(serializers.Serializer):
         ]
 
 
+@extend_schema_serializer(exclude_fields=SERVER_MANAGED_USER_FIELDS)
 class ContractSerializer(RestrictModificationModelSerializer):
     class Meta:
         model = Contract
@@ -362,6 +367,7 @@ class ContractSerializer(RestrictModificationModelSerializer):
         return return_instance
 
 
+@extend_schema_serializer(exclude_fields=SERVER_MANAGED_USER_FIELDS)
 class ShiftSerializer(RestrictModificationModelSerializer):
     tags = TagsSerializerField()
 
@@ -617,6 +623,7 @@ class ShiftSerializer(RestrictModificationModelSerializer):
         return updated_object
 
 
+@extend_schema_serializer(many=False, exclude_fields=SERVER_MANAGED_USER_FIELDS)
 class ClockedInShiftSerializer(RestrictModificationModelSerializer):
     class Meta:
         model = ClockedInShift

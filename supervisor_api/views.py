@@ -4,6 +4,8 @@ from json import JSONDecodeError
 import requests
 from cryptography.fernet import InvalidToken
 from django.conf import settings
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, views
 from rest_framework.status import HTTP_401_UNAUTHORIZED
 from rest_framework.views import Response
@@ -23,6 +25,7 @@ class VerifySerializer(serializers.Serializer):
 class VerifyEndpoint(generics.GenericAPIView):
     serializer_class = VerifySerializer
 
+    @extend_schema(responses=UserSerializer)
     def post(self, request, *args, **kwargs):
         user = request.user
         serializer = self.get_serializer(data=request.data)
@@ -65,6 +68,7 @@ class VerifyEndpoint(generics.GenericAPIView):
 class ReportingEndpoint(views.APIView):
     permission_classes = (IsSupervisorPermission,)
 
+    @extend_schema(responses=OpenApiTypes.ANY)
     def get(self, request, month=None, year=None):
         user_query = (
             f"references={'&references='.join(request.user.supervised_references)}"
@@ -79,6 +83,7 @@ class ReportingEndpoint(views.APIView):
 class CheckReferencesEnpoint(views.APIView):
     permission_classes = (IsSupervisorPermission,)
 
+    @extend_schema(request={"application/json": list[str]}, responses=list[str])
     def post(self, request):
         data = request.data
         for uuid in data[:]:

@@ -16,7 +16,7 @@ along with this program.  If not, see <https://github.com/ClockGU/clock-backend/
 
 from django.conf import settings
 from django.core.mail import EmailMessage
-from drf_yasg.utils import swagger_auto_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.response import Response
 
@@ -30,8 +30,14 @@ class FeedBackView(generics.GenericAPIView):
 
     permission_classes = ()
 
-    @swagger_auto_schema(
-        responses={200: "The view responds with 200 after sending the email."}
+    @extend_schema(
+        auth=[],
+        responses={
+            200: OpenApiResponse(
+                response=FeedBackSerializer,
+                description="The view responds with 200 after sending the email.",
+            )
+        },
     )
     def post(self, request, *args, **kwargs):
         serializer = FeedBackSerializer(data=request.data)

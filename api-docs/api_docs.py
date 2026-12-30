@@ -14,48 +14,78 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://github.com/ClockGU/clock-backend/blob/master/licenses/>.
 """
 
-import environ
-from django.conf import settings
-from django.urls import re_path
-from drf_yasg import openapi
-from drf_yasg.views import get_schema_view
-from rest_framework import permissions
+from django.urls import path, re_path, reverse_lazy
+from drf_spectacular.extensions import OpenApiViewExtension
+from drf_spectacular.renderers import OpenApiJsonRenderer2, OpenApiYamlRenderer2
+from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from drf_spectacular.views import (
+    SpectacularAPIView,
+    SpectacularRedocView,
+    SpectacularSwaggerView,
+)
 
-# This is the documentation for the API, generated for swagger and Redoc standart
-env = environ.Env()
-protocol = "http" if settings.ALLOWED_HOSTS == ["*"] else "https"
-base_url = "{}://{}".format(
-    protocol, env("DJANGO_ALLOWED_HOSTS", default="localhost:8000")
-)
-contact_mail = env("CONTACT_MAIL", default="")
-schema_view = get_schema_view(
-    openapi.Info(
-        title="Clock API",
-        default_version="v1.0",
-        description="This is the API for the project Clock",
-        contact=openapi.Contact(email=contact_mail),
-    ),
-    # validators=['ssv', 'flex'],
-    public=True,
-    permission_classes=(permissions.AllowAny,),
-    url=base_url,
-)
+
+class DjoserUserSchema(OpenApiViewExtension):
+    target_class = "djoser.views.UserViewSet"
+
+    def view_replacement(self):
+        # Djoser uses these serializers for input only. Successful actions return no body.
+        @extend_schema_view(
+            activation=extend_schema(responses={204: None}),
+            resend_activation=extend_schema(
+                responses={
+                    204: OpenApiResponse(
+                        description="Activation email sending is enabled."
+                    ),
+                    400: OpenApiResponse(
+                        description=(
+                            "Missing or invalid email returns JSON field errors. "
+                            "For a valid email, the response body is empty if "
+                            "activation emails are disabled (the default)."
+                        ),
+                        response={
+                            "type": "object",
+                            "required": ["email"],
+                            "properties": {
+                                "email": {"type": "array", "items": {"type": "string"}}
+                            },
+                        },
+                    ),
+                }
+            ),
+            set_password=extend_schema(responses={204: None}),
+            reset_password=extend_schema(responses={204: None}),
+            reset_password_confirm=extend_schema(responses={204: None}),
+            set_username=extend_schema(responses={204: None}),
+            reset_username=extend_schema(responses={204: None}),
+            reset_username_confirm=extend_schema(responses={204: None}),
+        )
+        class UserViewSet(self.target):
+            pass
+
+        return UserViewSet
+
+
+class ClockSchemaView(SpectacularAPIView):
+    renderer_classes = [OpenApiJsonRenderer2, OpenApiYamlRenderer2]
+
+    def get_format_suffix(self, **kwargs):
+        # The existing schema-json URL includes the dot in its format argument.
+        return kwargs["format"].lstrip(".")
+
 
 app_name = "api_docs"
+schema_url = reverse_lazy("api_docs:schema-json", kwargs={"format": ".json"})
 urlpatterns = [
     re_path(
-        r"^swagger(?P<format>.json|.yaml)$",
-        schema_view.without_ui(cache_timeout=None),
+        r"^swagger(?P<format>\.json|\.yaml)$",
+        ClockSchemaView.as_view(),
         name="schema-json",
     ),
-    re_path(
-        r"^swagger/$",
-        schema_view.with_ui("swagger", cache_timeout=None),
+    path(
+        "swagger/",
+        SpectacularSwaggerView.as_view(url=schema_url),
         name="schema-swagger-ui",
     ),
-    re_path(
-        r"^redoc/$",
-        schema_view.with_ui("redoc", cache_timeout=None),
-        name="schema-redoc",
-    ),
+    path("redoc/", SpectacularRedocView.as_view(url=schema_url), name="schema-redoc"),
 ]

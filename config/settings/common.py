@@ -60,7 +60,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework.authtoken",
     "django_filters",
-    "drf_yasg",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
     "djoser",
     "corsheaders",
     "dj_rest_auth",
@@ -159,7 +160,20 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
 }
 
+CONTACT_MAIL = env("CONTACT_MAIL", default="")
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Clock API",
+    "VERSION": "v1.0",
+    "DESCRIPTION": "This is the API for the project Clock",
+    "CONTACT": {"email": CONTACT_MAIL} if CONTACT_MAIL else {},
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
+    "REDOC_DIST": "SIDECAR",
+}
+
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PERMISSION_CLASSES": ("api.permissions.AccessOwnDataPermission",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",

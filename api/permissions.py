@@ -29,4 +29,4 @@ class AccessOwnDataPermission(IsAuthenticated):
 
 class IsSupervisorPermission(IsAuthenticated):
     def has_permission(self, request, view):
-        return request.user.is_supervisor
+        return super().has_permission(request, view) and request.user.is_supervisor
